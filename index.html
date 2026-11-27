@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Periodic Table</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>Periodic Table</h1>
+  <a class="btn" href="viewer.html">Swipe view →</a>
+</header>
+<div class="chips" id="chips">
+  <button class="chip on" data-b="all">All</button>
+  <button class="chip" data-b="s">s-block</button>
+  <button class="chip" data-b="p">p-block</button>
+  <button class="chip" data-b="d">d-block</button>
+  <button class="chip" data-b="f">f-block</button>
+</div>
+<div class="wrap"><div id="grid"></div></div>
+<p class="note">Tap any element for details. Scroll sideways to see all 18 groups. Layout follows the IUPAC 2021 convention (group 3 = Sc, Y, Lu, Lr).<br>
+Names, symbols, atomic numbers and atomic weights follow IUPAC. Electronegativity, melting and boiling points come from standard reference tables, not IUPAC. Values in [brackets] are the mass number of the most stable isotope.</p>
+
+<div id="back"><div id="sheet"></div></div>
+
+<script src="elements.js"></script>
+<script>
+const grid=document.getElementById('grid');
+EL.forEach(e=>{
+  const b=document.createElement('button');
+  b.className='cell '+e.block;b.dataset.b=e.block;
+  b.style.gridRow=e.row;b.style.gridColumn=e.col;
+  b.innerHTML='<small>'+e.z+'</small><b>'+e.s+'</b>';
+  b.onclick=()=>show(e);
+  grid.appendChild(b);
+});
+
+document.getElementById('chips').onclick=ev=>{
+  const c=ev.target.closest('.chip');if(!c)return;
+  document.querySelectorAll('.chip').forEach(x=>x.classList.toggle('on',x===c));
+  const f=c.dataset.b;
+  document.querySelectorAll('.cell').forEach(x=>x.classList.toggle('dim',f!=='all'&&x.dataset.b!==f));
+};
+
+const back=document.getElementById('back'),sheet=document.getElementById('sheet');
+back.onclick=ev=>{if(ev.target===back)back.classList.remove('open')};
+
+function show(e){
+  const parts=configParts(e.z).map(([s,c])=>'<span class="sub '+s[1]+'">'+s+'<sup>'+c+'</sup></span>').join('');
+  const sh=shells(e.z).map((n,i)=>SHELL_LETTERS[i]+' '+n).join(' · ');
+  sheet.innerHTML=
+   '<div class="top"><div class="big '+e.block+'"><small>'+e.z+'</small><b>'+e.s+'</b></div>'+
+   '<div><h2>'+e.n+'</h2><p>'+e.cat+'</p></div></div>'+
+   '<div class="rows">'+
+   row('Atomic number',e.z)+row('Atomic mass',fmtM(e.m))+
+   row('Block',e.block+'-block')+row('Group / Period',(e.g||'f-block')+' / '+e.p)+
+   row('Electronegativity',e.en??'—')+row('State at 25 °C',phase(e))+
+   row('Melting point',fmtT(e.mp))+row('Boiling point',fmtT(e.bp))+
+   '<div class="w"><span>Electron configuration (short)</span><b class="cfg">'+configShort(e.z)+'</b></div>'+
+   '<div class="w"><span>Full configuration</span><div class="cfg">'+parts+'</div></div>'+
+   '<div class="w"><span>Electrons per shell</span><b class="cfg">'+sh+'</b></div>'+
+   '</div>'+
+   '<p class="foot">Name, symbol, number and atomic weight: IUPAC. Other values: standard reference tables.</p>'+
+   '<p style="display:flex;gap:8px;margin:12px 0 0"><a class="btn" style="flex:1;text-align:center" href="viewer.html#'+e.z+'">Open in swipe view</a>'+
+   '<button class="btn" style="flex:1" onclick="back.classList.remove(\'open\')">Close</button></p>';
+  back.classList.add('open');
+}
+function row(k,v){return'<div><span>'+k+'</span><b>'+v+'</b></div>'}
+</script>
+</body>
+</html>

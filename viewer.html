@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Elements – Swipe View</title>
+<link rel="stylesheet" href="style.css">
+<style>
+html,body{height:100%;overflow:hidden;touch-action:none;overscroll-behavior:none}
+body{display:flex;flex-direction:column}
+#stage{flex:1;display:flex;align-items:center;justify-content:center;padding:0 14px;min-height:0}
+#card{background:var(--card);border-radius:20px;padding:16px;width:100%;max-width:520px;max-height:100%;overflow:hidden}
+.nav{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 14px calc(14px + env(safe-area-inset-bottom,0px))}
+.nav .btn{width:52px;text-align:center}
+#count{color:var(--mut);font-size:14px}
+#hint{text-align:center;color:var(--mut);font-size:12px;padding-bottom:4px}
+.big{width:96px;height:96px}.big b{font-size:42px}
+</style>
+</head>
+<body>
+<header>
+  <a class="btn" href="index.html">← Table</a>
+  <span id="count"></span>
+</header>
+<div id="stage"><div id="card"></div></div>
+<div id="hint">Swipe left / right or up / down</div>
+<div class="nav">
+  <button class="btn" id="prev">‹</button>
+  <input id="jump" type="number" min="1" max="118" placeholder="Go to Z" style="width:90px;background:var(--card);border:1px solid var(--line);color:var(--tx);border-radius:10px;padding:8px;text-align:center;font-size:14px;touch-action:auto">
+  <button class="btn" id="next">›</button>
+</div>
+
+<script src="elements.js"></script>
+<script>
+const card=document.getElementById('card'),count=document.getElementById('count');
+let i=Math.min(117,Math.max(0,(parseInt(location.hash.slice(1))||1)-1));
+
+function render(){
+  const e=EL[i];
+  const parts=configParts(e.z).map(([s,c])=>'<span class="sub '+s[1]+'">'+s+'<sup>'+c+'</sup></span>').join('');
+  const sh=shells(e.z).map((n,k)=>SHELL_LETTERS[k]+' '+n).join(' · ');
+  card.innerHTML=
+   '<div class="top"><div class="big '+e.block+'"><small>'+e.z+'</small><b>'+e.s+'</b></div>'+
+   '<div><h2>'+e.n+'</h2><p>'+e.cat+'</p></div></div>'+
+   '<div class="rows">'+
+   r('Atomic mass',fmtM(e.m))+r('Block',e.block+'-block')+
+   r('Group',e.g||'f-block (no group)')+r('Period',e.p)+
+   r('Electronegativity',e.en??'—')+r('State at 25 °C',phase(e))+
+   r('Melting point',fmtT(e.mp))+r('Boiling point',fmtT(e.bp))+
+   '<div class="w"><span>Electron configuration (short)</span><b class="cfg">'+configShort(e.z)+'</b></div>'+
+   '<div class="w"><span>Full configuration</span><div class="cfg">'+parts+'</div></div>'+
+   '<div class="w"><span>Electrons per shell</span><b class="cfg">'+sh+'</b></div>'+
+   '</div>'+
+   '<p class="foot">Name, symbol, number, atomic weight: IUPAC. Other values: standard reference tables. [x] = most stable isotope mass number.</p>';
+  count.textContent=e.z+' / 118';
+  history.replaceState(null,'','#'+e.z);
+}
+const r=(k,v)=>'<div><span>'+k+'</span><b>'+v+'</b></div>';
+
+function go(step,axis){
+  i=(i+step+118)%118;
+  render();
+  const d=step>0?60:-60;
+  card.animate([{transform:axis==='x'?'translateX('+d+'px)':'translateY('+d+'px)',opacity:0},{transform:'none',opacity:1}],{duration:200,easing:'ease-out'});
+}
+
+let sx=0,sy=0;
+addEventListener('touchstart',e=>{if(e.target.tagName==='INPUT')return;sx=e.touches[0].clientX;sy=e.touches[0].clientY},{passive:true});
+addEventListener('touchend',e=>{
+  if(e.target.tagName==='INPUT')return;
+  const t=e.changedTouches[0],dx=t.clientX-sx,dy=t.clientY-sy;
+  if(Math.max(Math.abs(dx),Math.abs(dy))<40)return;
+  if(Math.abs(dx)>Math.abs(dy))go(dx<0?1:-1,'x');else go(dy<0?1:-1,'y');
+},{passive:true});
+
+addEventListener('keydown',e=>{
+  if(e.target.tagName==='INPUT')return;
+  if(e.key==='ArrowRight'||e.key==='ArrowDown')go(1,'x');
+  if(e.key==='ArrowLeft'||e.key==='ArrowUp')go(-1,'x');
+});
+document.getElementById('next').onclick=()=>go(1,'x');
+document.getElementById('prev').onclick=()=>go(-1,'x');
+document.getElementById('jump').onchange=ev=>{
+  const z=parseInt(ev.target.value);
+  if(z>=1&&z<=118){i=z-1;render();}
+  ev.target.value='';
+};
+addEventListener('hashchange',()=>{const z=parseInt(location.hash.slice(1));if(z>=1&&z<=118&&z-1!==i){i=z-1;render();}});
+render();
+</script>
+</body>
+</html>
