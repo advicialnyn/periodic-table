@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Periodic Table</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>Periodic Table</h1>
+  <a class="btn" href="viewer.html">Swipe view →</a>
+</header>
+<div class="bar" id="modes"></div>
+<div class="row2">
+  <input class="inp" id="q" placeholder="Search name, symbol or number" autocomplete="off">
+  <button class="btn" id="zo">A−</button>
+  <button class="btn" id="zi">A+</button>
+</div>
+<div id="legend"></div>
+<div class="wrap"><div id="grid"></div></div>
+<p class="note">Tap an element for full details. Tap a legend item to highlight only that group. Switch the color mode above to see trends (electronegativity, ionization energy, radius…) across the table. Layout follows IUPAC 2021 (group 3 = Sc, Y, Lu, Lr). Helium sits in group 18 but belongs to the s-block.<br>
+Names, symbols, numbers and atomic weights follow IUPAC. Other properties come from standard reference tables, not IUPAC.</p>
+
+<div id="back"><div id="sheet"></div></div>
+
+<script src="elements.js"></script>
+<script>
+const grid=document.getElementById('grid'),lg=document.getElementById('legend');
+const MODES={
+  cat:['Category'],block:['Block'],state:['State'],
+  en:['Electronegativity',e=>e.en,v=>v.toFixed(2),''],
+  ie:['Ionization energy',e=>e.ie,v=>Math.round(v),'kJ/mol'],
+  ea:['Electron affinity',e=>e.ea,v=>Math.round(v),'kJ/mol'],
+  r:['Atomic radius',e=>e.r,v=>Math.round(v),'pm'],
+  d:['Density',e=>e.d,v=>v<1?v.toFixed(3):v.toFixed(2),'g/cm³ (gases g/L)'],
+  mp:['Melting point',e=>e.mp,v=>Math.round(v),'K'],
+  bp:['Boiling point',e=>e.bp,v=>Math.round(v),'K']
+};
+let mode='cat',hl=null,q='',zoom=.75;
+
+// labels
+const add=(cls,txt,r,c)=>{const d=document.createElement('div');d.className=cls;d.textContent=txt;d.style.gridRow=r;d.style.gridColumn=c;grid.appendChild(d)};
+add('bl','s-BLOCK',1,'2 / 4');add('bl','d-BLOCK',1,'4 / 14');add('bl','p-BLOCK',1,'14 / 20');
+for(let g=1;g<=18;g++)add('gh',g,2,g+1);
+for(let p=1;p<=7;p++)add('pl',p,p+2,1);
+add('pl',6,11,1);add('pl',7,12,1);
+add('fl','f-block: lanthanides (La–Yb) and actinides (Ac–No)',10,'4 / 18');
+
+const cells=EL.map(e=>{
+  const b=document.createElement('button');
+  b.className='cell';b.style.gridRow=e.row+2;b.style.gridColumn=e.col+1;
+  b.innerHTML='<small>'+e.z+'</small><b>'+e.s+'</b><em></em>';
+  b.onclick=()=>show(e);grid.appendChild(b);return b;
+});
+
+const modesEl=document.getElementById('modes');
+Object.entries(MODES).forEach(([k,m])=>{
+  const c=document.createElement('button');c.className='chip';c.dataset.k=k;c.textContent=m[0];modesEl.appendChild(c);
+});
+modesEl.onclick=ev=>{const c=ev.target.closest('.chip');if(!c)return;mode=c.dataset.k;hl=null;paint();};
+document.getElementById('q').oninput=ev=>{q=ev.target.value.trim().toLowerCase();paint();};
+document.getElementById('zi').onclick=()=>{zoom=Math.min(1.5,zoom+.1);grid.style.zoom=zoom};
+document.getElementById('zo').onclick=()=>{zoom=Math.max(.4,zoom-.1);grid.style.zoom=zoom};
+grid.style.zoom=zoom;
+
+const keyOf=e=>mode==='cat'?e.cat:mode==='block'?e.block:mode==='state'?phase(e):null;
+
+function paint(){
+  const m=MODES[mode],rank={};
+  let list=[];
+  if(m[1]){
+    list=EL.filter(e=>m[1](e)!=null).sort((a,b)=>m[1](a)-m[1](b));
+    list.forEach((e,i)=>rank[e.z]=i/Math.max(1,list.length-1));
+  }
+  EL.forEach((e,i)=>{
+    const b=cells[i];let bg,fg='#111',sub=e.n;
+    if(mode==='cat')bg=CAT[e.cat];
+    else if(mode==='block')bg=BLK[e.block];
+    else if(mode==='state'){const p=phase(e);bg=STATE[p];if(p==='Unknown')fg='#cbd5e1';}
+    else{
+      const v=m[1](e);
+      if(v==null){bg='#232a35';fg='#64748b';sub='—';}
+      else{const t=rank[e.z];bg='hsl('+(230-180*t)+','+(70+25*t)+'%,'+(35+25*t)+'%)';fg=t>.45?'#111':'#fff';sub=m[2](v);}
+    }
+    b.style.background=bg;b.style.color=fg;b.querySelector('em').textContent=sub;
+    const k=keyOf(e);
+    const miss=q&&!(e.n.toLowerCase().includes(q)||e.s.toLowerCase().startsWith(q)||String(e.z)===q);
+    b.classList.toggle('dim',!!((hl&&k!==hl)||miss));
+  });
+  document.querySelectorAll('.chip').forEach(c=>c.classList.toggle('on',c.dataset.k===mode));
+  // legend
+  if(m[1]){
+    const f=m[2];
+    lg.innerHTML='<div class="grad"><span>'+f(m[1](list[0]))+'</span><i></i><span>'+f(m[1](list[list.length-1]))+'</span><span>'+m[3]+'</span></div>';
+  }else{
+    const t=mode==='cat'?CAT:mode==='block'?BLK:STATE;
+    lg.innerHTML=Object.entries(t).map(([k,c])=>'<button class="lg'+(hl===k?' on':'')+'" data-k="'+k+'"><i style="background:'+c+'"></i>'+(mode==='block'?k+'-block':k)+'</button>').join('');
+  }
+}
+lg.onclick=ev=>{const b=ev.target.closest('.lg');if(!b)return;hl=hl===b.dataset.k?null:b.dataset.k;paint();};
+paint();
+
+// detail sheet
+const back=document.getElementById('back'),sheet=document.getElementById('sheet');
+back.onclick=ev=>{if(ev.target===back)back.classList.remove('open')};
+function show(e){
+  sheet.innerHTML=detailHTML(e)+
+   '<p style="display:flex;gap:8px;margin:14px 0 0"><a class="btn" style="flex:1;text-align:center" href="viewer.html#'+e.z+'">Open in swipe view</a>'+
+   '<button class="btn" style="flex:1" onclick="back.classList.remove(\'open\')">Close</button></p>';
+  sheet.scrollTop=0;back.classList.add('open');
+}
+</script>
+</body>
+</html>
